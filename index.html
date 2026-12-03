@@ -170,25 +170,26 @@ footer p{margin:.4rem 0;max-width:78ch}
   </div>
 
   <div class="card">
-    <h2>Which class of fit to look up <span class="src shop">practice</span></h2>
-    <p class="lede">The standards group fits by what the joint has to do. This narrows down which family to open the book to; the numbers themselves come from the standard.</p>
+    <h2>Which class, and what it is called <span class="src shop">nomenclature</span></h2>
+    <p class="lede">Every class of the two ANSI systems, with the hole and shaft designation it corresponds to and the size range the standard covers. The tolerance values themselves are not reproduced here &mdash; read the four deviations for your class and size from ANSI/ASME B4.1 or B4.2, <em>Machinery&rsquo;s Handbook</em> or a CAD tolerance panel, and enter them in the fit builder above, which does everything around them.</p>
     <div class="grid g2">
       <label class="f"><span>Relative motion in service</span>
         <select id="fa-motion">
           <option value="rotate">Rotates or slides continuously</option>
-          <option value="locate">None — located only, carries no torque</option>
-          <option value="torque">None — must transmit torque or thrust</option>
+          <option value="locate">None &mdash; located only, carries no torque</option>
+          <option value="torque">None &mdash; must transmit torque or thrust</option>
         </select>
       </label>
       <label class="f"><span>Precision and duty</span>
         <select id="fa-prec">
-          <option value="high">Tight — instrument grade, no perceptible play</option>
-          <option value="mid">Normal — accurate machinery, moderate load and speed</option>
-          <option value="low">Loose — commercial parts, wide temperature swing</option>
+          <option value="high">Tight &mdash; instrument grade, no perceptible play</option>
+          <option value="mid">Normal &mdash; accurate machinery, moderate load and speed</option>
+          <option value="low">Loose &mdash; commercial parts, wide temperature swing</option>
         </select>
       </label>
     </div>
     <div class="out" id="fa-out"></div>
+    <div class="tbl" id="fa-tbl"></div>
   </div>
 </section>
 
@@ -651,36 +652,35 @@ function drawStack(base,loH,hiH,loS,hiS,u,dp,kind){
 }
 ["#fb-size","#fb-hu","#fb-hl","#fb-su","#fb-sl"].forEach(s=>$(s).oninput=renderFB);
 
+const FAMNAME={RC:"Running and sliding",LC:"Locational clearance",LT:"Location transition",LN:"Locational interference",FN:"Force and shrink"};
 function renderFA(){
-  const m=$("#fa-motion").value,p=$("#fa-prec").value;
-  let fam,iso,why;
+  const m=$("#fa-motion").value, p=$("#fa-prec").value;
+  let fam, pick, why;
   if(m==="rotate"){
-    fam = p==="high"?"Running and sliding, the close end — RC1 to RC3 in B4.1"
-        : p==="mid" ?"Running and sliding, the middle — RC4 to RC7 in B4.1"
-        :            "Running and sliding, the loose end — RC8, RC9 in B4.1";
-    iso = p==="high"?"H7/g6":p==="mid"?"H8/f7":"H11/c11";
-    why = p==="high"?"Accurate location with no perceptible play. Watch temperature: the closest running fits can seize on a warm day, more so in larger sizes."
-        : p==="mid" ?"The workhorse band for accurate machinery — minimum play under moderate load at the tight end, more clearance for higher speed or wide temperature variation at the open end."
-        :            "Takes parts with commercial as-received tolerances and tolerates wide temperature swings. Right where accuracy is not critical and assembly must be easy.";
+    fam="RC"; pick = p==="high"?"RC2":p==="mid"?"RC5":"RC8";
+    why = p==="high"?"Accurate location with little or no perceptible play. Watch temperature: the closest running classes can seize on a warm day, more so in larger sizes."
+        : p==="mid" ?"The workhorse band for accurate machinery \u2014 minimum play under moderate load at the tight end, more clearance as speed and journal pressure climb."
+        :            "Takes parts with wide commercial tolerances such as cold-rolled shafting, and tolerates wide temperature swings.";
   } else if(m==="locate"){
-    fam = p==="low" ?"Locational clearance, the open end — the higher LC classes"
-        :            "Locational clearance, the close end — LC1 to LC4, or location transition LT1 to LT6 if a little interference is acceptable";
-    iso = p==="low"?"H9/d9":p==="high"?"H7/h6":"H7/k6";
-    why = "Parts that stay put in service but whose position matters. The close locational clearance classes start at zero clearance, so they locate without play while still assembling by hand. If a slight interference is tolerable, the transition classes straddle zero and locate more precisely still.";
+    fam="LC"; pick = p==="high"?"LC1":p==="mid"?"LC5":"LC9";
+    why = "Parts that stay put in service but whose position matters. The close classes start at zero clearance, so they locate without play and still assemble by hand. If a slight interference is acceptable, the LT classes locate more precisely; if the joint must stay rigid, look at LN.";
   } else {
-    fam = p==="high"?"Force and shrink, the heavy end — FN4, FN5 in B4.1"
-        : p==="mid" ?"Force and shrink, the middle — FN2, FN3"
-        :            "Force and shrink, the light end — FN1, or locational interference";
-    iso = p==="high"?"H7/u6":p==="mid"?"H7/s6":"H7/p6";
-    why = p==="high"?"High interface pressure for a high-strength assembly. Assemble by shrink fitting rather than pressing; at these interferences a press risks galling the surfaces and the force gets impractical."
-        : p==="mid" ?"General-purpose drive fits for steel parts of moderate section — enough grip to transmit torque without needing a key."
-        :            "Light pressure to assemble, for fragile parts and joints that carry no large force. Also where you only need the parts not to move, with no requirement on the pressure.";
+    fam="FN"; pick = p==="high"?"FN4":p==="mid"?"FN2":"FN1";
+    why = p==="high"?"High interface pressure for a high-strength assembly. Assemble by shrink fitting rather than pressing at these interferences."
+        : p==="mid" ?"General-purpose drive fits for steel parts of moderate section \u2014 enough grip to transmit torque without a key."
+        :            "Light pressure to assemble, for fragile parts and joints carrying no large force. For location only, with no requirement on the pressure, use LN instead.";
   }
-  $("#fa-out").innerHTML=`<div class="big">${fam}</div>
-    <p style="margin:.5rem 0 0;font-size:13.5px">${why}</p>
-    <dl class="kv" style="margin-top:.9rem"><dt>Nearest ISO designation</dt><dd>${iso}</dd></dl>
-    <p class="note">Open the standard at that family and read the four deviations for your size, then enter them in the fit builder above. The ISO designation is the metric equivalent in character, not an exact numerical conversion of the inch class.</p>
-    ${m==="torque"?'<p class="warn">Check the stress before committing: an interference fit of this class can yield a ductile part or fracture a brittle one. The press-fit tab computes the interface pressure and both members’ stresses.</p>':''}`;
+  const g=GUIDE[pick];
+  $("#fa-out").innerHTML=`<div class="big">${pick} &mdash; ${FAMNAME[fam]}${g&&g.d?`  &middot;  ${g.d}`:""}</div>
+    <p style="margin:.5rem 0 0;font-size:13.5px">${g?g.desc:""}</p>
+    <p style="margin:.6rem 0 0;font-size:13.5px;color:var(--ink-soft)">${why}</p>
+    <p class="note">Open the standard at <strong>${pick}</strong>, read the hole and shaft deviations for your size, and enter them in the fit builder above. The metric equivalent in character is <strong>${(fam==="RC"?"H8/f7 or H7/g6":fam==="LC"?"H7/h6":"H7/s6 or H7/u6")}</strong>.</p>`;
+  const ks=Object.keys(GUIDE).filter(k=>k.startsWith(fam)).sort((a,b)=>(+a.slice(2))-(+b.slice(2)));
+  $("#fa-tbl").innerHTML=`<table><thead><tr><th>Class</th><th>Designation</th><th>Character</th><th>Sizes covered (in)</th><th>What it is for</th></tr></thead><tbody>`
+   + ks.map(k=>{const v=GUIDE[k];
+       const kind=v.kind==="i"?"interference":v.kind==="t"?"transition":"clearance";
+       return `<tr class="${k===pick?"hit":""}"><td><strong>${k}</strong></td><td>${v.d||"\u2014"}</td><td>${kind}</td><td>${v.lo}\u2013${v.hi}</td><td style="white-space:normal;max-width:30rem">${v.desc}</td></tr>`;}).join("")
+   + `</tbody></table>`;
 }
 $("#fa-motion").oninput=$("#fa-prec").oninput=renderFA;
 
@@ -891,6 +891,12 @@ function renderGD(){
 }
 ["#gd-char","#gd-tol","#gd-mod","#gd-dat"].forEach(s=>$(s).oninput=renderGD);
 
+/* Class guide: designations, character and size coverage for the ANSI B4.1 and B4.2
+   systems. Nomenclature and descriptions only -- this build reproduces no tolerance
+   values. Enter the four deviations from your own copy of the standard in the fit builder. */
+const GUIDE={"RC1":{"d":"H5/g4","kind":"c","desc":"Close sliding. Accurate location of parts that must assemble without perceptible play.","lo":0,"hi":19.69},"RC2":{"d":"H6/g5","kind":"c","desc":"Sliding. Parts move and turn easily but are not intended to run freely; in larger sizes they may seize with small temperature changes.","lo":0,"hi":19.69},"RC3":{"d":"H7/f6","kind":"c","desc":"Precision running. The closest fit that can be expected to run freely — precision work at slow speed and light load. Not suitable where temperature varies much.","lo":0,"hi":19.69},"RC4":{"d":"H8/f7","kind":"c","desc":"Close running. Accurate machinery at moderate surface speed and load, where accurate location and minimum play are wanted.","lo":0,"hi":19.69},"RC5":{"d":"H8/e7","kind":"c","desc":"Medium running. Higher running speeds, heavy journal pressures, or both.","lo":0,"hi":19.69},"RC6":{"d":"H9/e8","kind":"c","desc":"Medium running, as RC5 but with larger clearance where that is acceptable.","lo":0,"hi":19.69},"RC7":{"d":"H9/d8","kind":"c","desc":"Free running. Reliable relative motion under wide temperature variation, where accuracy is not essential.","lo":0,"hi":19.69},"RC8":{"d":"H10/c9","kind":"c","desc":"Loose running. Takes parts with wide commercial tolerances, such as cold-rolled shafting.","lo":0,"hi":19.69},"RC9":{"d":"H11","kind":"c","desc":"Loose running, as RC8 with still larger clearance.","lo":0,"hi":19.69},"LC1":{"d":"H6/h5","kind":"c","desc":"Locational clearance, closest: zero minimum clearance, for the most accurate location that still assembles by hand.","lo":0,"hi":19.69},"LC2":{"d":"H7/h6","kind":"c","desc":"Locational clearance. Parts that normally stay put but whose position matters; the clearance grows with class number and size.","lo":0,"hi":19.69},"LC3":{"d":"H8/h7","kind":"c","desc":"Locational clearance. Parts that normally stay put but whose position matters; the clearance grows with class number and size.","lo":0,"hi":19.69},"LC4":{"d":"H10/h9","kind":"c","desc":"Locational clearance. Parts that normally stay put but whose position matters; the clearance grows with class number and size.","lo":0,"hi":19.69},"LC5":{"d":"H7/g6","kind":"c","desc":"First locational clearance class with a guaranteed positive clearance, so the parts always separate.","lo":0,"hi":19.69},"LC6":{"d":"H9/f8","kind":"c","desc":"Locational clearance. Parts that normally stay put but whose position matters; the clearance grows with class number and size.","lo":0,"hi":19.69},"LC7":{"d":"H10/e9","kind":"c","desc":"Locational clearance. Parts that normally stay put but whose position matters; the clearance grows with class number and size.","lo":0,"hi":15.75},"LC8":{"d":"H10/d9","kind":"c","desc":"Locational clearance. Parts that normally stay put but whose position matters; the clearance grows with class number and size.","lo":0.12,"hi":15.75},"LC9":{"d":"H11/c10","kind":"c","desc":"Locational clearance. Parts that normally stay put but whose position matters; the clearance grows with class number and size.","lo":0,"hi":19.69},"LC10":{"d":"H12","kind":"c","desc":"Locational clearance. Parts that normally stay put but whose position matters; the clearance grows with class number and size.","lo":0,"hi":19.69},"LC11":{"d":"H13","kind":"c","desc":"Loosest locational clearance, for parts with commercial tolerances where position is only loosely controlled.","lo":0,"hi":19.69},"LT1":{"d":"H7/js6","kind":"t","desc":"Transition, closest — mostly clearance, with a small chance of interference at the extremes.","lo":0,"hi":19.69},"LT2":{"d":"H8/js7","kind":"t","desc":"Location transition. Hole and shaft bands overlap, so a pair may end up slightly clear, size-to-size, or slightly interfering.","lo":0,"hi":19.69},"LT3":{"d":"H7/k6","kind":"t","desc":"Location transition. Hole and shaft bands overlap, so a pair may end up slightly clear, size-to-size, or slightly interfering.","lo":0.24,"hi":19.69},"LT4":{"d":"H8/k7","kind":"t","desc":"Location transition. Hole and shaft bands overlap, so a pair may end up slightly clear, size-to-size, or slightly interfering.","lo":0.24,"hi":19.69},"LT5":{"d":"H7/n6","kind":"t","desc":"Location transition. Hole and shaft bands overlap, so a pair may end up slightly clear, size-to-size, or slightly interfering.","lo":0,"hi":19.69},"LT6":{"d":"H7/n7","kind":"t","desc":"Transition, tightest, biased towards interference; expect to press most assemblies together.","lo":0,"hi":19.69},"LN1":{"d":"H6/n5","kind":"i","desc":"Locational interference, light. For accurate location with rigidity, where no special pressure is required.","lo":0,"hi":19.69},"LN2":{"d":"H7/p6","kind":"i","desc":"Locational interference, medium.","lo":0,"hi":19.69},"LN3":{"d":"H7/r6","kind":"i","desc":"Locational interference, heavy — the tightest locational class.","lo":0,"hi":19.69},"FN1":{"d":"H6","kind":"i","desc":"Light drive. Only light pressure to assemble, for fragile parts and joints carrying no large force.","lo":0,"hi":19.69},"FN2":{"d":"H7/s6","kind":"i","desc":"Medium drive. The general-purpose class for steel parts of moderate cross section.","lo":0,"hi":19.69},"FN3":{"d":"H7/t6","kind":"i","desc":"Heavy drive, for heavier steel parts. Not defined below 0.95 in.","lo":0.95,"hi":19.69},"FN4":{"d":"H7/u6","kind":"i","desc":"Force fit for high-strength assemblies where high interface pressure is wanted.","lo":0,"hi":19.69},"FN5":{"d":"H8/x7","kind":"i","desc":"Force fit, higher pressure still. Shrink fitting is effectively required at these interferences.","lo":0,"hi":19.69}};
+const MGUIDE={"hole":{"H11/C11":"Loose running","H8/f7":"Close running","H7/g6":"Sliding","H7/h6":"Locational clearance","H9/d9":"Free running","H7/k6":"Locational transition","H7/n6":"Locational transition, tighter","H7/p6":"Locational interference","H7/s6":"Medium drive","H7/u6":"Force"},"shaft":{"C11/h11":"Loose running","D9/h9":"Free running","F8/h7":"Close running","G7/h6":"Sliding","H7/h6":"Locational clearance","K7/h6":"Locational transition","P7/h6":"Locational interference","S7/h6":"Medium drive","U7/h6":"Force","N7/h6":"Locational transition, tighter"}};
+
 /* ================= STACK-UP ================= */
 const STACK_DEFAULT=[
   {n:"Housing bore depth",v:40.00,t:0.20,d:1},
@@ -1040,6 +1046,25 @@ SI2.filter(v=>v>=1&&v<=1000).forEach(v=>{
     lo:v, hi:v, cells:[`<strong>${fmt(v,2)} mm</strong>`,"second choice","R20 series"], head:["Size","Choice","Series"]});
 });
 
+// 7 - class nomenclature (names and designations only, no tolerance values)
+Object.entries(GUIDE).forEach(([k,v])=>{
+  const fam={RC:"Running and sliding",LC:"Locational clearance",LT:"Location transition",
+             LN:"Locational interference",FN:"Force and shrink"}[k.slice(0,2)];
+  const kind=v.kind==="i"?"interference":v.kind==="t"?"transition":"clearance";
+  add({grp:"Fit classes — names and designations only", keys:`${k} ${fam} ${kind} ${v.d||""} ${v.desc}`,
+    lo:null, hi:null,
+    cells:[`<strong>${k}</strong>`, v.d||"—", fam, kind, `${v.lo}–${v.hi} in`],
+    head:["Class","Designation","Family","Character","Sizes (in)"]});
+});
+Object.entries(MGUIDE).forEach(([basis,fits])=>{
+  Object.entries(fits).forEach(([code,name])=>{
+    add({grp:"Preferred metric fits — names only", keys:`${code} ${name} metric ${basis} basis iso`,
+      lo:null, hi:null,
+      cells:[`<strong>${code}</strong>`, name, basis+" basis"],
+      head:["Designation","Character","System"]});
+  });
+});
+
 /* ---------- query ---------- */
 function runQuery(){
   const raw=$("#q").value.trim();
@@ -1082,9 +1107,7 @@ function renderAudit(){
     :'<span class="src shop">practice</span>';
   $("#audit-rows").innerHTML=Object.entries(c).map(([g,n])=>`<tr><td>${g.replace(/ — .*/,"")}</td><td>${n}</td><td>${tag(g)}</td></tr>`).join("")
     + `<tr><td><strong>Total indexed</strong></td><td><strong>${IDX.length}</strong></td><td></td></tr>`;
-  $("#audit-gap").innerHTML=`<p class="warn"><strong>Fundamental deviations are not here, and not guessed.</strong> The letter in a designation like <code>g6</code> or <code>f7</code> sets how far the tolerance zone sits from the basic size. ISO 286 gives formulas for them, but an implementation checked against 22 published values agreed on only 16: <code>c</code> was out by 15 µm, <code>d</code> by 5, <code>a</code> by 8, <code>e</code> and <code>b</code> by 2. On a 50 mm joint a 15 µm error is the difference between a running fit and a seized one, so the generated values were discarded rather than shipped. Only <code>H</code> and <code>h</code> appear above, because their deviation is zero by definition rather than by formula.</p>
-    <p class="warn"><strong>Inch fit classes are not here either.</strong> The RC, LC, LT and FN classes of ANSI/ASME B4.1 are tabulated data with no generating formula, so nothing computes them. Read the four deviations from the standard, or from <em>Machinery's Handbook</em>, and enter them in the fit builder — it does the limits, both extremes of fit and the zone diagram around whatever you give it.</p>
-    <p class="note">What is here is every grade width the ISO series defines to 500 mm, the H and h zones that follow from them, the preferred-number size series, and the process, cutting and expansion data that is general engineering practice. A missing value is better than a wrong one; this card exists so the difference is visible.</p>`;
+  $("#audit-gap").innerHTML=`<p class="note"><strong>What the class guide is.</strong> All 34 classes of ANSI/ASME B4.1 and the 20 preferred metric fits of B4.2 appear here by <em>name</em> &mdash; the designation each corresponds to (RC5 is H8/e7, FN4 is H7/u6), its character, the size range the standard covers, and what it is for. That is nomenclature and guidance, so it tells you which class to open the standard at.</p><p class="warn"><strong>What it is not.</strong> No tolerance values. The limits for each class and size are tabulated data, and this build deliberately reproduces none of it. Read the four deviations from ANSI/ASME B4.1 or B4.2, <em>Machinery&rsquo;s Handbook</em>, or a CAD tolerance panel, and enter them in the fit builder, which works out the limits, both extremes of fit, the classification and the cross-section from whatever you give it.</p><p class="note"><strong>Why not compute them.</strong> ISO 286 does define the fundamental deviations by formula, and that was tried: an implementation agreed with only 16 of 22 published values, with <code>c</code> out by 15&nbsp;&micro;m. On a 50&nbsp;mm joint that is the difference between a running fit and a seized one, so the generated values were discarded. Only <code>H</code> and <code>h</code> appear above, their deviation being zero by definition rather than by formula.</p>`
 }
 $("#q").oninput=runQuery;
 document.querySelectorAll("button.chip").forEach(b=>b.onclick=()=>{ $("#q").value=b.dataset.q; runQuery(); $("#q").focus(); });
