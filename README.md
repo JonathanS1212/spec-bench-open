@@ -1,22 +1,28 @@
 # Open Spec Bench
 
-A single-page tool for mechanical design specifications: fits, ISO tolerance grades, surface finish and process selection, interference-fit stress, shrink-fit heating, preferred sizes, GD&T feature control frames and starting cutting data.
+A single-page tool for mechanical design specifications: fits, ISO tolerance grades, surface finish and process selection, interference-fit stress, tolerance stack-up, shrink-fit heating, preferred sizes, GD&T feature control frames and starting cutting data.
 
 **→ [Open the tool](https://jonathans1212.github.io/spec-bench-open/)**
 
 No build step, no dependencies beyond a webfont. Clone it and open `index.html`, or use the link above.
 
-## Design principle
+## What it holds
 
-Everything on the page is one of three things, and each card says which:
+**All 34 classes of ANSI/ASME B4.1-1967 (R1987)** — RC1–RC9, LC1–LC11, LT1–LT6, LN1–LN3, FN1–FN5, 485 rows — and **the 20 preferred metric fits of B4.2-1978 (R1994)** across 28 basic sizes. Pick a class in the fit builder and it fills the four deviations for you; or type them in by hand for anything outside the tabulated set.
+
+Everything else is computed from a published formula or is general engineering practice, and each card says which:
 
 | Tag | Meaning |
 | --- | --- |
-| **computed** | Derived from a published formula — the ISO 286‑1 tolerance unit and grade series, the Lamé thick-walled cylinder solution, the definition of thermal expansion, the rounded preferred-number series. |
-| **practice** | General engineering practice: process capability ranges, cutting speeds, title-block conventions. The figures every machining reference agrees on within a few percent. |
-| **you supply** | A value you read from your own copy of a standard. |
+| **B4.1 / B4.2** | Tabulated limits from the standard. |
+| **computed** | Derived from a published formula — the ISO 286 tolerance unit and grade series, the Lamé thick-walled cylinder solution, thermal expansion, the rounded preferred-number series. |
+| **practice** | General engineering practice: process capability, cutting speeds, title-block conventions. |
 
-**No tolerance tables are reproduced.** Fit class deviations are tabulated data rather than a formula, so they are the one thing this tool asks you to bring. Read them from ANSI/ASME B4.1, ISO 286‑1 or *Machinery's Handbook* and the fit builder does everything around them: limits of size, both extremes of fit, total tolerances, classification, and a scale drawing of the two tolerance zones.
+### Source and copyright
+
+The fit tables come from *Machinery's Handbook*, 26th edition, "Dimensioning, Gaging, and Measuring", which reproduces ANSI/ASME B4.1-1967 (R1987) and B4.2-1978 (R1994) by permission of ASME.
+
+**Those tables are the copyright of ASME, and the Handbook's of Industrial Press.** They appear here as an engineering study aid, not under any licence I can grant. The MIT licence on this repository covers the code I wrote, not the tabulated data. If you are specifying parts for anything that matters, buy the standard — it carries the application notes, the classes and sizes outside this set, and an authority this page does not have.
 
 ## What it does
 
@@ -38,23 +44,33 @@ Everything on the page is one of three things, and each card says which:
 
 ## Verification
 
-The IT grade computation was checked against ten published ISO 286‑1 values across the size range:
+**The fit tables.** Every row satisfies the fit identity — minimum fit equals hole low minus shaft high, maximum equals hole high minus shaft low. Rows that did not reconcile were dropped rather than corrected: five of 490 for the inch tables, five of 560 for the metric.
+
+The inch tables were cross-checked against two independent extractions of the same standard from other sources, by different methods: **316 overlapping rows matched exactly, none differed.** The class designations independently match two published symbol tables.
+
+**The IT grade computation** was checked against ten published ISO 286-1 values across the size range:
 
 ```
-18–30 IT7 → 20.9   (published 21)
-18–30 IT6 → 13.1   (published 13)
-18–30 IT9 → 52.3   (published 52)
-30–50 IT7 → 25.0   (published 25)
-50–80 IT8 → 46.4   (published 46)
-80–120 IT11 → 217  (published 220)
-120–180 IT7 → 40.3 (published 40)
-250–315 IT9 → 129  (published 130)
-400–500 IT10 → 249 (published 250)
+18–30 IT7 → 20.9   (published 21)     80–120 IT11 → 217  (published 220)
+18–30 IT9 → 52.3   (published 52)     120–180 IT7 → 40.3 (published 40)
+30–50 IT7 → 25.0   (published 25)     250–315 IT9 → 129  (published 130)
+50–80 IT8 → 46.4   (published 46)     400–500 IT10 → 249 (published 250)
 ```
 
-Computed values sit within about 1 µm of the standard's tables, which round to convenient numbers. The press-fit solution was checked against a published worked example and reproduces its pressure, both stresses and both deformations exactly.
+Computed values sit within about 1 µm of the standard's tables, which round to convenient numbers.
 
-The stack-up statistics use a normal CDF accurate to about 1×10⁻⁷ across z = 1 to 6; one-sided 3σ returns 1350.0 ppm against the published 1350. The cross-section was checked across clearance, transition, interference, a small loose fit, a large force fit and a zero-tolerance edge case — the shaft stays inside the housing and never collapses in any of them.
+**The stack-up statistics** use a normal CDF accurate to about 1×10⁻⁷ across z = 1 to 6; one-sided 3σ returns 1350.0 ppm against the published 1350. **The press-fit solution** reproduces a published worked example exactly.
+
+**A caveat worth keeping.** The fit identity has a blind spot: reading every value in a cell the same wrong way preserves it. That happened once during extraction and passed the check. Spot-check anything that reaches a drawing.
+
+## Testing
+
+`smoke-test.js` loads the page in jsdom, fails on any runtime error and asserts every panel rendered. A syntax check cannot catch a deleted function; this can.
+
+```
+npm install jsdom
+node smoke-test.js
+```
 
 ## Scope and limits
 
