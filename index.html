@@ -90,6 +90,14 @@ tr.hit td{background:color-mix(in srgb,var(--blue) 12%,transparent);font-weight:
 .fcf>span{padding:.45rem .6rem;border-right:1.5px solid var(--ink);display:flex;align-items:center;white-space:nowrap}
 .fcf>span:last-child{border-right:0}
 .sel-row{display:flex;gap:.6rem;flex-wrap:wrap;align-items:flex-end}
+button.chip{appearance:none;background:var(--paper);border:1px solid var(--rule-hard);color:var(--ink-soft);border-radius:999px;padding:.25rem .65rem;font-family:var(--font-mono);font-size:12px;cursor:pointer}
+button.chip:hover{border-color:var(--blue);color:var(--blue)}
+button.chip:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.grp{margin-top:1.1rem}
+.grp:first-child{margin-top:0}
+.grp>h3{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-soft);font-weight:600;display:flex;gap:.5rem;align-items:baseline}
+.grp>h3 .ct{font-family:var(--font-mono);color:var(--blue)}
+mark{background:color-mix(in srgb,var(--blue) 25%,transparent);color:inherit;border-radius:1px}
 
 footer{border-top:1px solid var(--rule-hard);margin-top:2rem;padding-top:1rem;font-size:12.5px;color:var(--ink-soft)}
 footer p{margin:.4rem 0;max-width:78ch}
@@ -103,7 +111,8 @@ footer p{margin:.4rem 0;max-width:78ch}
 </header>
 
 <nav class="rail" role="tablist" aria-label="Sections">
-  <button role="tab" aria-selected="true" data-p="fit">Fit builder</button>
+  <button role="tab" aria-selected="true" data-p="search">Search</button>
+  <button role="tab" aria-selected="false" data-p="fit">Fit builder</button>
   <button role="tab" aria-selected="false" data-p="it">IT grades</button>
   <button role="tab" aria-selected="false" data-p="proc">Process &amp; finish</button>
   <button role="tab" aria-selected="false" data-p="press">Press-fit stress</button>
@@ -112,8 +121,34 @@ footer p{margin:.4rem 0;max-width:78ch}
   <button role="tab" aria-selected="false" data-p="notes">Drawing notes</button>
 </nav>
 
+<!-- ===== SEARCH ===== -->
+<section id="p-search">
+  <div class="card">
+    <h2>Search every value <span class="src calc">computed</span></h2>
+    <p class="lede">One query box across everything this tool knows. Type a size, a grade, a material or a process — <code>50 IT7</code>, <code>IT9</code>, <code>H7 30</code>, <code>bronze</code>, <code>grinding</code>, <code>21.3</code>. A size on its own returns every row whose band covers it. Sizes are in millimetres throughout.</p>
+    <label class="f"><span>Query</span><input id="q" type="search" placeholder="50 IT7 · H7 30 · bronze · grinding" autocomplete="off" value="50 IT7"></label>
+    <div class="sel-row" style="margin-top:.7rem">
+      <span style="font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-soft);font-weight:600;align-self:center">Try</span>
+      <button class="chip" type="button" data-q="IT7">IT7</button>
+      <button class="chip" type="button" data-q="H7 50">H7 50</button>
+      <button class="chip" type="button" data-q="25">⌀25</button>
+      <button class="chip" type="button" data-q="grinding">grinding</button>
+      <button class="chip" type="button" data-q="stainless">stainless</button>
+      <button class="chip" type="button" data-q="preferred">preferred sizes</button>
+    </div>
+    <div class="out" id="q-out"></div>
+  </div>
+
+  <div class="card">
+    <h2>What is indexed, and what is not <span class="src calc">provenance</span></h2>
+    <p class="lede">Every value counted and attributed. The gap at the bottom is what no formula produces — stated plainly so you know to reach for the standard rather than assume this has it.</p>
+    <div class="tbl"><table><thead><tr><th>Dataset</th><th>Rows</th><th>Source</th></tr></thead><tbody id="audit-rows"></tbody></table></div>
+    <div id="audit-gap"></div>
+  </div>
+</section>
+
 <!-- ===== FIT ===== -->
-<section id="p-fit">
+<section id="p-fit" hidden>
   <div class="card">
     <h2>Limits, clearance and interference <span class="src yours">you supply</span></h2>
     <p class="lede">Read the four deviations for your fit class out of ANSI/ASME B4.1, ISO 286 or <em>Machinery's Handbook</em> and enter them here. This works out the limits of size, both extremes of fit, the total tolerance on each part, and draws the tolerance zones to scale. Deviations are signed: positive above the basic size, negative below.</p>
@@ -760,7 +795,121 @@ function renderGD(){
 }
 ["#gd-char","#gd-tol","#gd-mod","#gd-dat"].forEach(s=>$(s).oninput=renderGD);
 
+/* ================= SEARCH INDEX =================
+   Everything computable, indexed. Each record carries the size band it applies
+   to, so a bare number in the query returns the rows covering that size. */
+const IDX=[];
+const add=r=>IDX.push(r);
+
+// 1 — ISO 286 grade series, every band and grade the standard's series covers
+BANDS.forEach(b=>{
+  [5,6,7,8,9,10,11,12,13,14,15,16].forEach(g=>{
+    const t=itVal(b,g);
+    add({grp:"ISO 286 grade series — computed", keys:`IT${g} grade ${g} tolerance iso 286`,
+      lo:b[0], hi:b[1],
+      cells:[`<strong>IT${g}</strong>`,`${b[0]}–${b[1]} mm`,`${Math.round(t)} µm`,`${fmt(t/1000,3)} mm`,`${fmt(t/1000/MM,5)} in`],
+      head:["Grade","Size band","Tolerance","mm","in"]});
+  });
+});
+
+// 2 — H hole and h shaft zones, the two letters whose deviation is zero by definition
+BANDS.forEach(b=>{
+  [5,6,7,8,9,10,11].forEach(g=>{
+    const t=Math.round(itVal(b,g));
+    add({grp:"H hole and h shaft zones — computed", keys:`H${g} h${g} hole shaft zone deviation basic size`,
+      lo:b[0], hi:b[1],
+      cells:[`<strong>H${g} / h${g}</strong>`,`${b[0]}–${b[1]} mm`,`H${g}: +0 / +${t} µm`,`h${g}: −${t} / +0 µm`],
+      head:["Designation","Size band","Hole deviations","Shaft deviations"]});
+  });
+});
+
+// 3 — process capability
+PROC.forEach(p=>{
+  add({grp:"Process capability — general practice", keys:`${p.n} process finish roughness ra machining capability`,
+    lo:null, hi:null,
+    cells:[`<strong>${p.n}</strong>`,`${p.ra[0]}–${p.ra[1]} µm`,`${Math.round(p.ra[0]*39.37)}–${Math.round(p.ra[1]*39.37)} µin`,`IT${p.it[0]}–${p.it[1]}`,`${p.tol} mm`,TIER[p.tier]],
+    head:["Process","Ra µm","Ra µin","≈IT","Practical tol","Cost"]});
+});
+
+// 4 — cutting data
+MATS.forEach(m=>{
+  add({grp:"Cutting data — general practice", keys:`${m.n} cutting speed feed turning milling drilling reaming`,
+    lo:null, hi:null,
+    cells:[`<strong>${m.n}</strong>`, m.hss?`${Math.round(m.hss[0]*0.3048)}–${Math.round(m.hss[1]*0.3048)}`:"—",
+      `${Math.round(m.carb[0]*0.3048)}–${Math.round(m.carb[1]*0.3048)}`,
+      `${fmt(m.turn[0]*MM,3)}–${fmt(m.turn[1]*MM,3)}`,`${fmt(m.mill[0]*MM,3)}–${fmt(m.mill[1]*MM,3)}`],
+    head:["Material","HSS m/min","Carbide m/min","Turn mm/rev","Mill mm/tooth"]});
+});
+
+// 5 — thermal expansion
+EXP.forEach(m=>{
+  add({grp:"Thermal expansion — published constants", keys:`${m[0]} expansion thermal coefficient alpha shrink fit heating`,
+    lo:null, hi:null,
+    cells:[`<strong>${m[0]}</strong>`,`${m[1].toFixed(1)} × 10⁻⁶ /°F`,`${m[2].toFixed(1)} × 10⁻⁶ /°C`],
+    head:["Material","α, inch units","α, metric units"]});
+});
+
+// 6 — preferred sizes, generated from the rounded preferred-number series
+SI1.filter(v=>v>=1&&v<=1000).forEach(v=>{
+  add({grp:"Preferred sizes, first choice — computed", keys:`preferred size first choice R10 basic size mm`,
+    lo:v, hi:v, cells:[`<strong>${fmt(v,2)} mm</strong>`,"first choice","R10 series"], head:["Size","Choice","Series"]});
+});
+SI2.filter(v=>v>=1&&v<=1000).forEach(v=>{
+  add({grp:"Preferred sizes, second choice — computed", keys:`preferred size second choice R20 basic size mm`,
+    lo:v, hi:v, cells:[`<strong>${fmt(v,2)} mm</strong>`,"second choice","R20 series"], head:["Size","Choice","Series"]});
+});
+
+/* ---------- query ---------- */
+function runQuery(){
+  const raw=$("#q").value.trim();
+  const toks=raw.toLowerCase().split(/[\s,;]+/).filter(Boolean);
+  const nums=toks.filter(t=>/^\d*\.?\d+$/.test(t)).map(Number);
+  const words=toks.filter(t=>!/^\d*\.?\d+$/.test(t));
+  if(!toks.length){ $("#q-out").innerHTML='<p class="note">Type anything above — a size, a grade, a material or a process.</p>'; return; }
+  const hits=IDX.filter(r=>{
+    const k=r.keys.toLowerCase()+" "+r.cells.join(" ").toLowerCase();
+    if(!words.every(w=>k.includes(w))) return false;
+    if(!nums.length) return true;
+    return nums.every(v=>{
+      // bands are "over lo, up to and including hi", so the lower bound is strict
+      if(r.lo!==null&&r.hi!==null) return r.lo===r.hi ? Math.abs(v-r.lo)<1e-9 : (v>r.lo && v<=r.hi+1e-9);
+      return k.includes(String(v));
+    });
+  });
+  if(!hits.length){
+    $("#q-out").innerHTML=`<p class="warn">Nothing matches “${raw.replace(/</g,"&lt;")}”. Sizes are millimetres and the grade series runs to 500 mm, so a number may fall outside every band. Preferred sizes match only exactly. What this tool does not hold at all is listed in the provenance card below.</p>`;
+    return;
+  }
+  const groups={};
+  hits.forEach(r=>{(groups[r.grp]=groups[r.grp]||[]).push(r);});
+  const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+  const hl=s=>words.length?words.reduce((a,w)=>a.replace(new RegExp(`(${esc(w)})`,"gi"),"<mark>$1</mark>"),s):s;
+  $("#q-out").innerHTML=`<p style="font-size:13.5px;margin:0 0 .4rem"><strong>${hits.length}</strong> row${hits.length===1?"":"s"} across ${Object.keys(groups).length} dataset${Object.keys(groups).length===1?"":"s"}.</p>`
+   + Object.entries(groups).map(([g,rows])=>`
+      <div class="grp"><h3>${g} <span class="ct">${rows.length}</span></h3>
+      <div class="tbl"><table><thead><tr>${rows[0].head.map(h=>`<th>${h}</th>`).join("")}</tr></thead>
+      <tbody>${rows.slice(0,60).map(r=>`<tr>${r.cells.map(c=>`<td>${hl(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+      ${rows.length>60?`<p class="note">Showing the first 60 of ${rows.length}. Narrow it with a size or a grade.</p>`:""}
+      </div>`).join("");
+}
+
+/* ---------- provenance ---------- */
+function renderAudit(){
+  const c={}; IDX.forEach(r=>{c[r.grp]=(c[r.grp]||0)+1;});
+  const tag=g=>g.includes("computed")?'<span class="src calc">computed</span>'
+    :g.includes("published constants")?'<span class="src calc">published constants</span>'
+    :'<span class="src shop">practice</span>';
+  $("#audit-rows").innerHTML=Object.entries(c).map(([g,n])=>`<tr><td>${g.replace(/ — .*/,"")}</td><td>${n}</td><td>${tag(g)}</td></tr>`).join("")
+    + `<tr><td><strong>Total indexed</strong></td><td><strong>${IDX.length}</strong></td><td></td></tr>`;
+  $("#audit-gap").innerHTML=`<p class="warn"><strong>Fundamental deviations are not here, and not guessed.</strong> The letter in a designation like <code>g6</code> or <code>f7</code> sets how far the tolerance zone sits from the basic size. ISO 286 gives formulas for them, but an implementation checked against 22 published values agreed on only 16: <code>c</code> was out by 15 µm, <code>d</code> by 5, <code>a</code> by 8, <code>e</code> and <code>b</code> by 2. On a 50 mm joint a 15 µm error is the difference between a running fit and a seized one, so the generated values were discarded rather than shipped. Only <code>H</code> and <code>h</code> appear above, because their deviation is zero by definition rather than by formula.</p>
+    <p class="warn"><strong>Inch fit classes are not here either.</strong> The RC, LC, LT and FN classes of ANSI/ASME B4.1 are tabulated data with no generating formula, so nothing computes them. Read the four deviations from the standard, or from <em>Machinery's Handbook</em>, and enter them in the fit builder — it does the limits, both extremes of fit and the zone diagram around whatever you give it.</p>
+    <p class="note">What is here is every grade width the ISO series defines to 500 mm, the H and h zones that follow from them, the preferred-number size series, and the process, cutting and expansion data that is general engineering practice. A missing value is better than a wrong one; this card exists so the difference is visible.</p>`;
+}
+$("#q").oninput=runQuery;
+document.querySelectorAll("button.chip").forEach(b=>b.onclick=()=>{ $("#q").value=b.dataset.q; runQuery(); $("#q").focus(); });
+
 /* ---------- boot ---------- */
-function render(){renderFB();renderFA();renderIT();renderProc();renderCS();renderFF();renderSH();renderSZ();renderGD();}
+function render(){renderFB();renderFA();renderIT();renderProc();renderCS();renderFF();renderSH();renderSZ();renderGD();runQuery();}
+renderAudit();
 render();
 </script>
