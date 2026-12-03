@@ -662,7 +662,17 @@ function renderIT(){
   }).join("");
   $("#hh-out").innerHTML=`<p style="font-size:13.5px;margin:0 0 .3rem">At a basic size of ⌀${sig(D,3)} mm:</p>
     <div class="tbl"><table><thead><tr><th>Grade</th><th>Tol µm</th><th>H hole, min / max</th><th>h shaft, min / max</th></tr></thead><tbody>${hrows}</tbody></table></div>
-    <p class="note">An H hole paired with an h shaft of the same grade is a size-to-size fit at the limit: maximum clearance equals the two tolerances added, minimum clearance is zero. Any real running or press fit shifts the shaft away from the basic size with a fundamental deviation — g, f, d, c for progressively looser clearance, k, p, s, u for progressively heavier interference — and those offsets have to come from ISO 286.</p>`;
+    <p class="note">Each row is one grade's <em>zone</em>, not a fit. Do not read across a row and pair H7 with h7: in practice the hole is specified one grade <strong>coarser</strong> than the shaft, because a hole is harder to hold than a shaft — a drill and reamer give you what they give you, while a shaft can be turned or ground to anything. So an H7 hole takes a grade 6 shaft, and an H8 or H9 hole takes grade 7 or 8. The standard preferred pairings are below.</p>
+    <div class="tbl"><table><thead><tr><th>Preferred fit</th><th>Character</th><th>Hole at ⌀${sig(D,3)}</th><th>Shaft deviations</th></tr></thead><tbody>
+      ${[["H11/c11","Loose running",11],["H9/d9","Free running",9],["H8/f7","Close running",8],
+         ["H7/g6","Sliding",7],["H7/h6","Locational clearance",7],["H7/k6","Locational transition",7],
+         ["H7/n6","Locational transition, tighter",7],["H7/p6","Locational interference",7],
+         ["H7/s6","Medium drive",7],["H7/u6","Force",7]]
+        .map(([code,desc,hg])=>{const t=itVal(b,hg)/1000;
+          const sh=code.split("/")[1];
+          return `<tr><td><strong>${code}</strong></td><td>${desc}</td><td>${sig(D,3)} / ${sig(D+t,3)} &nbsp;<span style="color:var(--ink-soft)">(+0/+${Math.round(itVal(b,hg))} µm)</span></td><td>${sh.startsWith("h")?`−${Math.round(itVal(b,+sh.slice(1)))} / +0 µm`:`<span style="color:var(--amber)">read ${sh} from ISO 286</span>`}</td></tr>`;}).join("")}
+    </tbody></table></div>
+    <p class="note">Only the hole column and the <code>h</code> shaft are computed here, because H and h are the two letters whose fundamental deviation is zero by definition. Every other letter carries a tabulated offset this tool does not hold. Your CAD package has them: SolidWorks' <em>Tolerance/Precision</em> panel lists the shaft options for a chosen hole and shows the resulting deviations once you pick one — those are the numbers to put into the fit builder.</p>`;
 }
 $("#it-size").oninput=$("#it-grade").oninput=renderIT;
 
@@ -934,8 +944,9 @@ BANDS.forEach(b=>{
     const t=Math.round(itVal(b,g));
     add({grp:"H hole and h shaft zones — computed", keys:`H${g} h${g} hole shaft zone deviation basic size`,
       lo:b[0], hi:b[1],
-      cells:[`<strong>H${g} / h${g}</strong>`,`${b[0]}–${b[1]} mm`,`H${g}: +0 / +${t} µm`,`h${g}: −${t} / +0 µm`],
-      head:["Designation","Size band","Hole deviations","Shaft deviations"]});
+      cells:[`<strong>H${g}</strong> hole / <strong>h${g}</strong> shaft`,`${b[0]}–${b[1]} mm`,`H${g}: +0 / +${t} µm`,`h${g}: −${t} / +0 µm`,
+        g<=10?`H${g+1} with h${g}`:"—"],
+      head:["Zone (not a pairing)","Size band","Hole deviations","Shaft deviations","Usual pairing"]});
   });
 });
 
