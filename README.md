@@ -20,7 +20,11 @@ Everything on the page is one of three things, and each card says which:
 
 ## What it does
 
-**Fit builder** — enter a basic size and four signed deviations; get hole and shaft limits, min and max clearance or interference, whether it is a clearance, transition or interference fit, and a to-scale tolerance-zone diagram. A second card maps what the joint has to do onto which family of classes to look up, with the nearest ISO designation.
+**Search** — one query box over every value the tool holds: the ISO grade series, the H and h zones, preferred sizes, process capability, cutting data and expansion constants. A size, grade, material or process in any order — `50 IT7`, `H7 30`, `grinding`, `25`. A provenance card counts and attributes every dataset and states what is absent.
+
+**Fit builder** — enter a basic size and four signed deviations; get hole and shaft limits, min and max clearance or interference, whether it is a clearance, transition or interference fit, a **shaft-in-bore cross-section** at both extremes, and a to-scale tolerance-zone diagram. The cross-section exaggerates the radial gap, states the factor on the figure, and compares the true gap to something physical, because a 25 µm clearance is invisible at honest scale.
+
+**Stack-up** — a chain of contributors with directions, resolved three ways: worst case (the linear sum, which guarantees fit), statistical RSS (realistic in volume), and RSS × 1.5 (the usual hedge). Against a stated min and max it reports pass or fail by each method, how many sigma the nearest limit sits away, and predicted parts per million out of spec. A contributor table sorted by share of variance shows where tightening actually pays — halving a tolerance cuts its variance to a quarter, so the top row matters and the bottom rows cost money for nothing. A second card maps what the joint has to do onto which family of classes to look up, with the nearest ISO designation.
 
 **IT grades** — computes any grade from IT5 to IT16 at any size to 500 mm from the ISO 286‑1 tolerance unit `i = 0.45·D^⅓ + 0.001·D` µm and the standard grade multipliers (IT7 = 16i, IT8 = 25i, …), using the geometric mean of the standard size band. Generates the full grade table, and gives exact limits for H holes and h shafts — the two cases where the fundamental deviation is zero by definition, so no lookup is needed.
 
@@ -50,10 +54,14 @@ The IT grade computation was checked against ten published ISO 286‑1 values ac
 
 Computed values sit within about 1 µm of the standard's tables, which round to convenient numbers. The press-fit solution was checked against a published worked example and reproduces its pressure, both stresses and both deformations exactly.
 
+The stack-up statistics use a normal CDF accurate to about 1×10⁻⁷ across z = 1 to 6; one-sided 3σ returns 1350.0 ppm against the published 1350. The cross-section was checked across clearance, transition, interference, a small loose fit, a large force fit and a zero-tolerance edge case — the shaft stays inside the housing and never collapses in any of them.
+
 ## Scope and limits
 
 - IT grades IT01 to IT4 use separate linear formulas and are not computed; sizes above 500 mm use an extended formula set that is not implemented.
 - Only H and h limits are computed directly. Every other fundamental deviation (g, f, d, c, k, p, s, u …) must come from ISO 286.
+- An implementation of the ISO 286 fundamental-deviation formulas agreed with only 16 of 22 published values — `c` was out by 15 µm, `d` by 5, `a` by 8 — so the generated deviations were discarded rather than shipped. On a 50 mm joint a 15 µm error is the difference between a running fit and a seized one.
+- The hole is specified one grade coarser than the shaft in practice (an H7 hole takes a grade 6 shaft), which is why a CAD package offers f6, f7, g6 and h6 against H7. The preferred-fit table reflects this; do not pair H7 with h7.
 - Locational clearance (LC) and location transition (LT) classes are described but not tabulated, for the same reason as the RC and FN classes.
 - Cutting data gets you to a first cut, not a validated process. Use the tool maker's card for a specific insert or end mill.
 
