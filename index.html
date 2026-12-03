@@ -113,6 +113,7 @@ footer p{margin:.4rem 0;max-width:78ch}
 <nav class="rail" role="tablist" aria-label="Sections">
   <button role="tab" aria-selected="true" data-p="search">Search</button>
   <button role="tab" aria-selected="false" data-p="fit">Fit builder</button>
+  <button role="tab" aria-selected="false" data-p="stack">Stack-up</button>
   <button role="tab" aria-selected="false" data-p="it">IT grades</button>
   <button role="tab" aria-selected="false" data-p="proc">Process &amp; finish</button>
   <button role="tab" aria-selected="false" data-p="press">Press-fit stress</button>
@@ -187,6 +188,37 @@ footer p{margin:.4rem 0;max-width:78ch}
       </label>
     </div>
     <div class="out" id="fa-out"></div>
+  </div>
+</section>
+
+<!-- ===== STACK ===== -->
+<section id="p-stack" hidden>
+  <div class="card">
+    <h2>Tolerance stack-up <span class="src calc">computed</span></h2>
+    <p class="lede">A chain of parts, and the dimension that falls out of it. Set each contributor's direction: <strong>+</strong> adds to the result, <strong>−</strong> subtracts from it. For a gap, the enclosing dimension is <strong>+</strong> and everything that fills it is <strong>−</strong>. Both methods are computed side by side, because they answer different questions.</p>
+    <div class="tbl" id="st-tbl"></div>
+    <div class="sel-row" style="margin-top:.7rem">
+      <button class="act" type="button" id="st-add">Add contributor</button>
+      <button class="chip" type="button" id="st-reset">Reset to example</button>
+    </div>
+    <div class="grid g3" style="margin-top:1rem">
+      <label class="f"><span>Result must be at least</span><input id="st-min" type="number" step="any" value="0.60"></label>
+      <label class="f"><span>Result must be at most</span><input id="st-max" type="number" step="any" value="2.50"></label>
+      <label class="f"><span>Each ± is this many σ</span>
+        <select id="st-sigma"><option value="3" selected>3σ — the usual assumption</option><option value="4">4σ</option><option value="6">6σ</option></select>
+      </label>
+    </div>
+    <div class="out" id="st-out"></div>
+  </div>
+
+  <div class="card">
+    <h2>Which number to design to</h2>
+    <div class="kv" style="gap:.55rem 1.2rem;font-family:var(--font-sans);font-size:13.5px">
+      <dt>Worst case</dt><dd style="text-align:left">Add every tolerance. If this passes, <em>no</em> assembly can fail to fit, whatever comes off the machines — but you pay for it in tight tolerances on every part. Use it for safety-critical interfaces, for short chains of two or three parts, and for anything you build in small numbers, where "one in a thousand fails" means "the one you built".</dd>
+      <dt>Statistical (RSS)</dt><dd style="text-align:left">Root sum square. Parts rarely land at their extremes simultaneously, so the combined variation grows with the square root of the number of contributors rather than linearly. Realistic for production volume, and it buys back a lot of tolerance on long chains. It assumes contributors are independent, centred on nominal, and roughly normal — if a process runs at one end of its band, which is common when a tool is wearing, the assumption breaks and so does the prediction.</dd>
+      <dt>In between</dt><dd style="text-align:left">Many shops use RSS multiplied by about 1.5 as a hedge against those assumptions. It is shown below for comparison.</dd>
+      <dt>What to do with a failure</dt><dd style="text-align:left">Tighten the largest contributor, not every contributor. The table sorts by how much each one adds, and the last column shows the share of the total variance each is responsible for — that is where tightening actually buys you something.</dd>
+    </div>
   </div>
 </section>
 
@@ -795,6 +827,90 @@ function renderGD(){
 }
 ["#gd-char","#gd-tol","#gd-mod","#gd-dat"].forEach(s=>$(s).oninput=renderGD);
 
+/* ================= STACK-UP ================= */
+const STACK_DEFAULT=[
+  {n:"Housing bore depth",v:40.00,t:0.20,d:1},
+  {n:"Bearing width",v:5.00,t:0.05,d:-1},
+  {n:"Spacer",v:2.50,t:0.10,d:-1},
+  {n:"Gear hub",v:12.00,t:0.15,d:-1},
+  {n:"Retaining ring",v:1.20,t:0.05,d:-1},
+  {n:"Shaft shoulder",v:18.00,t:0.25,d:-1}
+];
+let STACK=STACK_DEFAULT.map(r=>({...r}));
+
+// normal CDF via Abramowitz & Stegun 7.1.26
+function erf(x){const s=x<0?-1:1;x=Math.abs(x);
+  const a1=.254829592,a2=-.284496736,a3=1.421413741,a4=-1.453152027,a5=1.061405429,p=.3275911;
+  const t=1/(1+p*x);
+  return s*(1-((((a5*t+a4)*t+a3)*t+a2)*t+a1)*t*Math.exp(-x*x));}
+const Phi=z=>0.5*(1+erf(z/Math.SQRT2));
+
+function stackTable(){
+  const rows=STACK.map((r,i)=>`<tr>
+    <td><input data-k="n" data-i="${i}" value="${String(r.n).replace(/"/g,"&quot;")}" style="min-width:9rem"></td>
+    <td><input data-k="v" data-i="${i}" type="number" step="any" value="${r.v}" style="width:6.5rem"></td>
+    <td><input data-k="t" data-i="${i}" type="number" step="any" min="0" value="${r.t}" style="width:6rem"></td>
+    <td><select data-k="d" data-i="${i}" style="width:4.5rem"><option value="1"${r.d>0?" selected":""}>+</option><option value="-1"${r.d<0?" selected":""}>−</option></select></td>
+    <td>${STACK.length>1?`<button class="chip" data-rm="${i}">remove</button>`:""}</td></tr>`).join("");
+  $("#st-tbl").innerHTML=`<table><thead><tr><th>Contributor</th><th>Nominal</th><th>± Tolerance</th><th>Dir</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+  $("#st-tbl").querySelectorAll("input,select").forEach(el=>{
+    el.oninput=()=>{const i=+el.dataset.i,k=el.dataset.k;
+      STACK[i][k]= k==="n" ? el.value : parseFloat(el.value);
+      renderStackOut();};
+  });
+  $("#st-tbl").querySelectorAll("[data-rm]").forEach(b=>{
+    b.onclick=()=>{STACK.splice(+b.dataset.rm,1);stackTable();renderStackOut();};
+  });
+}
+function renderStackOut(){
+  const rows=STACK.filter(r=>isFinite(r.v)&&isFinite(r.t)&&r.t>=0);
+  if(!rows.length){ $("#st-out").innerHTML='<p class="note">Add at least one contributor with a nominal and a tolerance.</p>'; return; }
+  const nom=rows.reduce((s,r)=>s+r.d*r.v,0);
+  const wc=rows.reduce((s,r)=>s+Math.abs(r.t),0);
+  const rss=Math.sqrt(rows.reduce((s,r)=>s+r.t*r.t,0));
+  const k=parseFloat($("#st-sigma").value)||3;
+  const sg=rss/k;
+  const lo=parseFloat($("#st-min").value), hi=parseFloat($("#st-max").value);
+  const hasLo=isFinite(lo), hasHi=isFinite(hi);
+  const d=3;
+  const wcPass=(!hasLo||nom-wc>=lo)&&(!hasHi||nom+wc<=hi);
+  const rssPass=(!hasLo||nom-rss>=lo)&&(!hasHi||nom+rss<=hi);
+  let ppm=0, zMin=Infinity, zMax=Infinity;
+  if(sg>0){
+    zMin=hasLo?(nom-lo)/sg:Infinity;
+    zMax=hasHi?(hi-nom)/sg:Infinity;
+    ppm=((hasLo?1-Phi(zMin):0)+(hasHi?1-Phi(zMax):0))*1e6;
+  }
+  const varTot=rows.reduce((s,r)=>s+r.t*r.t,0);
+  const contrib=[...rows].map(r=>({...r,share:varTot?r.t*r.t/varTot*100:0})).sort((a,b)=>b.share-a.share);
+  const pill=ok=>`<span class="pill ${ok?"cl":"int"}">${ok?"passes":"fails"}</span>`;
+  const nearest=Math.min(isFinite(zMin)?zMin:1e9,isFinite(zMax)?zMax:1e9);
+  const centre=(lo+hi)/2, off=Math.abs(nom-centre);
+  $("#st-out").innerHTML=`
+   <div class="big">Nominal ${fmt(nom,d)}</div>
+   <dl class="kv" style="margin-top:.8rem">
+     <dt>Worst case — limits</dt><dd>${fmt(nom-wc,d)} … ${fmt(nom+wc,d)} &nbsp;(± ${fmt(wc,d)}) ${pill(wcPass)}</dd>
+     <dt>Statistical RSS — limits</dt><dd>${fmt(nom-rss,d)} … ${fmt(nom+rss,d)} &nbsp;(± ${fmt(rss,d)}) ${pill(rssPass)}</dd>
+     <dt>RSS × 1.5 — limits</dt><dd>${fmt(nom-rss*1.5,d)} … ${fmt(nom+rss*1.5,d)} &nbsp;(± ${fmt(rss*1.5,d)})</dd>
+     <dt>Contributors</dt><dd>${rows.length}</dd>
+     <dt>σ of the result</dt><dd>${fmt(sg,4)} &nbsp;(each ± read as ${k}σ)</dd>
+     ${(hasLo||hasHi)?`<dt>Nearest limit</dt><dd>${nearest>=1e9?"—":fmt(nearest,2)+"σ away"}</dd>
+     <dt>Predicted out of spec</dt><dd>${ppm<0.1?"< 0.1":ppm>=1000?Math.round(ppm).toLocaleString():fmt(ppm,1)} ppm</dd>`:""}
+   </dl>
+   <p style="margin:.9rem 0 0;font-size:13.5px">${
+     wcPass?"Worst case passes, so every assembly fits by arithmetic alone — no statistics to argue about on the shop floor."
+     :rssPass?`Worst case fails but RSS passes. In volume this mostly works — roughly ${ppm<1?"fewer than one":Math.round(ppm).toLocaleString()} assemblies per million fall outside, ${ppm<=63?"about 4σ or better":ppm<=2700?"around 3σ":"loose enough to show up on the line"}. For a one-off or a handful of prototypes, design to worst case instead: with a sample of five, one-in-a-thousand is no comfort.`
+     :"Both methods fail — the chain cannot meet the requirement as toleranced. Tighten the top contributors below, take a part out of the chain, or move the nominal so the result sits centred between the limits."}</p>
+   ${(hasLo&&hasHi)?`<p class="note">The requirement band is ${fmt(lo,d)} … ${fmt(hi,d)}, centre ${fmt(centre,d)}. Your nominal sits ${off<1e-9?"exactly on centre":`${fmt(off,d)} ${nom>centre?"above":"below"} centre`}${off>1e-9?" — recentring is free tolerance and usually the cheapest fix there is":""}.</p>`:""}
+   <div class="tbl"><table><thead><tr><th>Contributor</th><th>Dir</th><th>± Tol</th><th>Share of variance</th><th></th></tr></thead><tbody>
+   ${contrib.map(r=>`<tr><td>${(String(r.n)||"—").replace(/</g,"&lt;")}</td><td>${r.d>0?"+":"−"}</td><td>${fmt(r.t,d)}</td><td>${fmt(r.share,1)}%</td><td style="width:110px"><span class="bar" style="width:${r.share.toFixed(1)}%"></span></td></tr>`).join("")}
+   </tbody></table></div>
+   <p class="note">Share of variance, not share of tolerance — halving a tolerance cuts its variance to a quarter, so the top row is where tightening pays. Tightening the bottom rows changes almost nothing and costs real money.</p>`;
+}
+$("#st-add").onclick=()=>{STACK.push({n:"",v:0,t:0.1,d:-1});stackTable();renderStackOut();};
+$("#st-reset").onclick=()=>{STACK=STACK_DEFAULT.map(r=>({...r}));stackTable();renderStackOut();};
+$("#st-min").oninput=$("#st-max").oninput=$("#st-sigma").oninput=renderStackOut;
+
 /* ================= SEARCH INDEX =================
    Everything computable, indexed. Each record carries the size band it applies
    to, so a bare number in the query returns the rows covering that size. */
@@ -909,7 +1025,8 @@ $("#q").oninput=runQuery;
 document.querySelectorAll("button.chip").forEach(b=>b.onclick=()=>{ $("#q").value=b.dataset.q; runQuery(); $("#q").focus(); });
 
 /* ---------- boot ---------- */
-function render(){renderFB();renderFA();renderIT();renderProc();renderCS();renderFF();renderSH();renderSZ();renderGD();runQuery();}
+function render(){renderFB();renderFA();renderIT();renderProc();renderCS();renderFF();renderSH();renderSZ();renderGD();runQuery();renderStackOut();}
+stackTable();
 renderAudit();
 render();
 </script>
