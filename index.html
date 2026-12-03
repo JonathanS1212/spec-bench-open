@@ -165,6 +165,7 @@ footer p{margin:.4rem 0;max-width:78ch}
     </div>
     <p class="note" id="fb-hint"></p>
     <div class="out" id="fb-out"></div>
+    <div class="stack" id="fb-bore"></div>
     <div class="stack" id="fb-stack"></div>
   </div>
 
@@ -572,7 +573,60 @@ function renderFB(){
       <dt>${maxC>=0?"Maximum clearance":"Minimum interference"}</dt><dd>${sig(Math.abs(maxC),dp)} ${u}</dd>
     </dl>
     ${hl===0?'<p class="note">Hole lower deviation is zero, so you are working in the basic hole system — the basic size is the smallest hole. That is the system to prefer, because hole sizes are set by the drill or reamer you own while a shaft can be turned to any diameter.</p>':''}`;
+  drawBore(base,loH,hiH,loS,hiS,u,dp,kind);
   drawStack(base,loH,hiH,loS,hiS,u,dp,kind);
+}
+
+/* Shaft-in-bore cross-section. Real clearances are microns on millimetres and
+   invisible at any honest scale, so the radial gap is exaggerated by a stated
+   factor while the bore stays a fixed reference size. */
+function drawBore(base,loH,hiH,loS,hiS,u,dp,kind){
+  const W=640,H=300,R=78,cy=150,cx1=168,cx2=472;
+  // radial gaps at the two extremes; negative means interference
+  const gLoose=(hiH-loS)/2, gTight=(loH-hiS)/2;
+  const maxAbs=Math.max(Math.abs(gLoose),Math.abs(gTight));
+  const ratio=maxAbs/(base/2);                 // true radial gap as a fraction of radius
+  let E=1;                                      // exaggeration
+  const natural=ratio*R;
+  if(natural>0 && natural<20) E=20/natural;   // keeps the shaft inside the housing block
+  const px=g=>(g/(base/2))*R*E;                 // gap in units -> pixels
+
+  const panel=(cx,g,title,lim)=>{
+    const rs=R-px(g);                           // shaft radius in px
+    const interf=g<0;
+    const col=interf?"var(--amber)":"var(--green)";
+    const hx=cx-112, hy=cy-104, hw=224, hh=208;
+    const housing=`M ${hx} ${hy} H ${hx+hw} V ${hy+hh} H ${hx} Z `
+      +`M ${cx+R} ${cy} A ${R} ${R} 0 1 0 ${cx-R} ${cy} A ${R} ${R} 0 1 0 ${cx+R} ${cy} Z`;
+    return `
+    <g>
+      <path d="${housing}" fill-rule="evenodd" fill="var(--ink)" opacity="0.10"/>
+      <path d="${housing}" fill-rule="evenodd" fill="none" stroke="var(--rule-hard)" stroke-width="1"/>
+      <circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="var(--blue)" stroke-width="1.5"/>
+      <circle cx="${cx}" cy="${cy}" r="${Math.min(R+20,Math.max(6,rs))}" fill="${col}" fill-opacity="0.28" stroke="${col}" stroke-width="1.5"${interf?' stroke-dasharray="5 3"':''}/>
+      <line x1="${cx}" y1="${cy-R-14}" x2="${cx}" y2="${cy+R+14}" stroke="var(--rule-hard)" stroke-width="0.75" stroke-dasharray="6 4"/>
+      <line x1="${cx-R-14}" y1="${cy}" x2="${cx+R+14}" y2="${cy}" stroke="var(--rule-hard)" stroke-width="0.75" stroke-dasharray="6 4"/>
+      ${Math.abs(px(g))>3?`<path d="M ${cx} ${cy-R} L ${cx} ${cy-Math.max(6,rs)}" stroke="${col}" stroke-width="3"/>`:""}
+      <text x="${cx}" y="${hy-10}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">${title}</text>
+      <text x="${cx}" y="${hy+hh+20}" text-anchor="middle" font-size="11.5" fill="${col}">${interf?"interference":"clearance"} ${sig(Math.abs(g*2),dp)} ${u} on ⌀</text>
+      <text x="${cx}" y="${hy+hh+36}" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">${lim}</text>
+    </g>`;
+  };
+
+  const feel = kind==="interference"
+      ? "Both extremes press. The shaft never enters by hand — plan on an arbor press or a shrink fit, and check the stress."
+    : kind==="transition"
+      ? "One extreme presses and the other slips. Which you get depends on where the two parts land in their bands, so the assembly method has to tolerate either."
+    : gLoose*2 < 0.02*base/50
+      ? "A close fit: the shaft will feel snug and may need a gentle push."
+      : "The shaft drops in at both extremes.";
+
+  $("#fb-bore").innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Cross-section of the shaft in the bore at the loosest and tightest extremes">
+    <g font-family="IBM Plex Mono, monospace">
+      ${panel(cx1,gLoose,"Loosest — largest hole, smallest shaft",`⌀${sig(hiH,dp)} bore · ⌀${sig(loS,dp)} shaft`)}
+      ${panel(cx2,gTight,"Tightest — smallest hole, largest shaft",`⌀${sig(loH,dp)} bore · ⌀${sig(hiS,dp)} shaft`)}
+    </g></svg>
+    <p class="note" style="margin-top:.2rem">${E>1.05?`Radial gap drawn <strong>${E<10?E.toFixed(1):Math.round(E)}× exaggerated</strong> — at true scale it would be invisible. `:"Drawn at true scale. "}The real radial gap is ${(ratio*100).toFixed(3)}% of the radius: on a ⌀${sig(base,dp)} ${u} joint the widest gap is ${sig(Math.abs(gLoose*2),dp)} ${u} across the diameter, about ${Math.abs(gLoose*2)<0.05?"a fifth the thickness of a sheet of paper":Math.abs(gLoose*2)<0.2?"the thickness of a sheet of paper":"visible to the eye"}. ${feel}</p>`;
 }
 function drawStack(base,loH,hiH,loS,hiS,u,dp,kind){
   const vals=[loH,hiH,loS,hiS],lo=Math.min(...vals),hi=Math.max(...vals);
